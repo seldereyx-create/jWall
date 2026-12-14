@@ -1,0 +1,47 @@
+name: Build jWall IPA
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "jWall-iOS.zip"
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack project
+        run: |
+          rm -rf proj && mkdir proj
+          unzip -q jWall-iOS.zip -d proj
+          ls proj
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: proj
+        run: xcodegen generate
+
+      - name: Build (unsigned)
+        working-directory: proj
+        run: >
+          xcodebuild -project jWall.xcodeproj -scheme jWall
+          -configuration Release -sdk iphoneos
+          -destination 'generic/platform=iOS'
+          -derivedDataPath build
+          CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+
+      - name: Package IPA
+        working-directory: proj
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/jWall.app Payload/
+          zip -qry jWall.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jWall-ipa
+          path: proj/jWall.ipa
