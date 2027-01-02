@@ -6,9 +6,12 @@ on:
     paths:
       - "jWall-iOS.zip"
 
+permissions:
+  contents: write
+
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
 
@@ -50,3 +53,18 @@ jobs:
         with:
           name: jWall-ipa
           path: proj/jWall.ipa
+
+      - name: Read version
+        id: ver
+        working-directory: proj
+        run: |
+          v=$(grep -m1 'MARKETING_VERSION' project.yml | sed -E 's/.*"([^"]+)".*/\1/')
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.version }}-${{ github.run_number }}
+          name: jWall ${{ steps.ver.outputs.version }}
+          files: proj/jWall.ipa
+          make_latest: true
